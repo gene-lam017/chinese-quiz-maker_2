@@ -1,0 +1,981 @@
+<!DOCTYPE html>
+<html lang="zh-TW">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>國語複習卷產生器</title>
+<link href="https://fonts.googleapis.com/css2?family=Noto+Sans+TC:wght@400;500;700&display=swap" rel="stylesheet">
+<style>
+:root {
+  --bg: #f5f3ee;
+  --surface: #ffffff;
+  --surface2: #f0ede6;
+  --border: #d8d3c8;
+  --border2: #c5bfb2;
+  --text: #2a2520;
+  --text2: #6b6560;
+  --text3: #9c9590;
+  --accent: #4a7c6f;
+  --accent-bg: #e8f2ef;
+  --danger: #c0392b;
+  --danger-bg: #fdf0ef;
+  --info: #2c5f8a;
+  --info-bg: #eaf2f8;
+  --radius: 8px;
+  --radius-lg: 12px;
+}
+* { box-sizing: border-box; margin: 0; padding: 0; }
+body {
+  font-family: 'Noto Sans TC', sans-serif;
+  background: var(--bg);
+  color: var(--text);
+  min-height: 100vh;
+  font-size: 14px;
+}
+
+/* ── Layout ── */
+.app { display: flex; height: 100vh; overflow: hidden; }
+.sidebar {
+  width: 300px; min-width: 300px;
+  background: var(--surface);
+  border-right: 1px solid var(--border);
+  display: flex; flex-direction: column;
+  overflow: hidden;
+}
+.sidebar-scroll { flex: 1; overflow-y: auto; padding: 1.25rem 1rem; display: flex; flex-direction: column; gap: .9rem; }
+.sidebar-footer { padding: .75rem 1rem; border-top: 1px solid var(--border); display: flex; flex-direction: column; gap: .5rem; }
+.main { flex: 1; display: flex; flex-direction: column; overflow: hidden; }
+
+/* ── Header ── */
+.header {
+  background: var(--surface);
+  border-bottom: 1px solid var(--border);
+  padding: .75rem 1.5rem;
+  display: flex; align-items: center; justify-content: space-between;
+}
+.header-title { font-size: 15px; font-weight: 700; letter-spacing: .05em; color: var(--accent); }
+.header-actions { display: flex; gap: .5rem; }
+
+/* ── Buttons ── */
+.btn {
+  padding: 7px 14px; font-size: 13px; font-family: inherit;
+  border-radius: var(--radius); cursor: pointer; border: 1px solid var(--border);
+  background: var(--surface); color: var(--text); transition: all .15s;
+  white-space: nowrap;
+}
+.btn:hover { background: var(--surface2); border-color: var(--border2); }
+.btn:active { transform: scale(.98); }
+.btn:disabled { opacity: .45; cursor: not-allowed; transform: none; }
+.btn-primary {
+  background: var(--accent); color: #fff; border-color: var(--accent);
+}
+.btn-primary:hover { background: #3d6b5f; border-color: #3d6b5f; }
+.btn-sm { padding: 5px 10px; font-size: 12px; }
+.btn-full { width: 100%; }
+.btn-save { background: var(--info-bg); color: var(--info); border-color: #b8d4e8; }
+.btn-save:hover { background: #d5e8f4; }
+.btn-load { background: var(--surface2); color: var(--text2); }
+
+/* ── Form ── */
+.sec-title {
+  font-size: 10px; font-weight: 700; letter-spacing: .1em;
+  text-transform: uppercase; color: var(--text3); margin-bottom: 5px;
+}
+label { font-size: 12px; color: var(--text2); display: block; margin-bottom: 3px; }
+input[type=text], textarea, select {
+  width: 100%; font-size: 13px; font-family: inherit;
+  padding: 7px 9px; border: 1px solid var(--border);
+  border-radius: var(--radius); background: var(--surface);
+  color: var(--text); transition: border-color .15s;
+}
+input[type=text]:focus, textarea:focus { outline: none; border-color: var(--accent); }
+textarea { resize: vertical; line-height: 1.7; }
+.fetch-row { display: flex; gap: 6px; }
+.fetch-row input { flex: 1; font-size: 12px; }
+.help { font-size: 11px; color: var(--text3); margin-top: 3px; line-height: 1.5; }
+.help a { color: var(--accent); text-decoration: none; }
+.help a:hover { text-decoration: underline; }
+.divider { border: none; border-top: 1px solid var(--border); }
+.lesson-display {
+  font-size: 13px; font-weight: 500; color: var(--text);
+  padding: 7px 9px; background: var(--surface2);
+  border-radius: var(--radius); min-height: 34px; line-height: 1.5;
+  border: 1px solid var(--border);
+}
+
+/* ── Status ── */
+.status { font-size: 11px; padding: 5px 8px; border-radius: var(--radius); margin-top: 5px; line-height: 1.5; display: none; }
+.status.ok  { background: var(--accent-bg); color: var(--accent); display: block; }
+.status.err { background: var(--danger-bg); color: var(--danger); display: block; }
+.status.info { background: var(--surface2); color: var(--text2); display: block; }
+.progress-bar { height: 3px; background: var(--border); border-radius: 2px; overflow: hidden; margin-top: 5px; display: none; }
+.progress-fill { height: 100%; background: var(--accent); width: 0%; transition: width .3s; }
+
+/* ── Preview area ── */
+.preview-area { flex: 1; overflow-y: auto; padding: 2rem; background: var(--bg); }
+.sheet-tabs { display: flex; gap: 6px; margin-bottom: 1.25rem; }
+.sheet-tab {
+  padding: 6px 16px; font-size: 13px; border: 1px solid var(--border);
+  border-radius: 20px; cursor: pointer; background: var(--surface); color: var(--text2);
+  transition: all .15s;
+}
+.sheet-tab.active { background: var(--accent); color: #fff; border-color: var(--accent); }
+.empty-state { text-align: center; padding: 4rem 2rem; color: var(--text3); }
+.empty-icon { font-size: 40px; margin-bottom: 1rem; }
+.empty-title { font-size: 16px; font-weight: 500; margin-bottom: .5rem; color: var(--text2); }
+.empty-tips { font-size: 12px; line-height: 2.2; }
+
+/* ── Print sheet ── */
+.ws-wrap {
+  background: var(--surface);
+  border-radius: var(--radius-lg);
+  border: 1px solid var(--border);
+  max-width: 800px; margin: 0 auto;
+  padding: 2rem 2.25rem;
+  box-shadow: 0 2px 12px rgba(0,0,0,.06);
+}
+.ws-header { text-align: center; border-bottom: 2.5px solid var(--text); padding-bottom: .85rem; margin-bottom: 1.1rem; }
+.ws-title { font-size: 20px; font-weight: 700; letter-spacing: .12em; }
+.ws-meta { font-size: 12px; color: var(--text2); margin-top: 4px; }
+.ws-info-row { display: flex; gap: 2.5rem; margin-bottom: 1.1rem; font-size: 13px; align-items: center; }
+.blank-line { display: inline-block; border-bottom: 1px solid var(--text); min-width: 60px; margin-left: 4px; }
+.score-bar { display: flex; justify-content: flex-end; gap: 1.25rem; font-size: 12px; color: var(--text2); margin-bottom: 5px; }
+.q-block { margin-bottom: 1.4rem; }
+.q-title {
+  font-size: 14px; font-weight: 700; padding: 4px 12px;
+  background: var(--surface2); border-left: 4px solid var(--accent);
+  margin-bottom: .9rem; border-radius: 0 var(--radius) var(--radius) 0;
+}
+
+/* 成語例句 */
+.idiom-sent-list { display: flex; flex-direction: column; gap: 10px; }
+.idiom-sent-item { display: flex; flex-direction: column; gap: 3px; }
+.idiom-sent-label { font-size: 11px; color: var(--text3); display: flex; align-items: center; gap: 5px; }
+.idiom-sent-label strong { color: var(--accent); font-size: 12px; }
+.idiom-sent-input { font-size: 12px; font-family: inherit; width: 100%; padding: 5px 7px; border: 1px solid var(--border); border-radius: var(--radius); background: var(--surface); color: var(--text); resize: none; line-height: 1.6; min-height: 52px; }
+.idiom-sent-input:focus { outline: none; border-color: var(--accent); }
+/* 成語例句出題 */
+.idiom-q-list { display: flex; flex-direction: column; gap: 14px; }
+.idiom-q-item { font-size: 14px; line-height: 2.6; }
+.idiom-q-num { color: var(--text3); font-size: 12px; margin-right: 4px; }
+.idiom-char-box { display: inline-block; width: 30px; height: 30px; border: 1px solid var(--border2); vertical-align: middle; text-align: center; line-height: 30px; font-size: 18px; margin: 0 1px; }
+.idiom-char-box.ans { color: var(--info); background: var(--info-bg); font-weight: 700; border-color: #9bbfd8; }
+
+/* 看注音寫國字 */
+.write-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 14px 20px; }
+.write-entry { display: flex; flex-direction: column; }
+.write-entry-num { font-size: 11px; color: var(--text3); margin-bottom: 4px; }
+.write-chars { display: flex; gap: 5px; align-items: flex-end; flex-wrap: wrap; }
+.write-char-unit { display: flex; flex-direction: column; align-items: center; gap: 3px; }
+.write-zy { font-size: 11px; color: var(--text); text-align: center; line-height: 1.3; min-height: 16px; white-space: nowrap; }
+.write-box {
+  width: 42px; height: 42px; border: 1px solid var(--border2);
+  display: flex; align-items: center; justify-content: center; font-size: 22px; color: var(--text);
+}
+.write-box.ans { color: var(--info); background: var(--info-bg); }
+
+/* 部首 */
+.radical-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 5px; }
+.radical-item { display: flex; align-items: center; gap: 8px; font-size: 13px; padding: 5px 0; border-bottom: 1px solid var(--border); }
+.radical-char { width: 36px; height: 36px; border: 1px solid var(--border2); display: flex; align-items: center; justify-content: center; font-size: 20px; flex-shrink: 0; }
+.radical-blank { flex: 1; border-bottom: 1px solid var(--border2); height: 22px; }
+.radical-label { font-size: 12px; color: var(--text2); flex-shrink: 0; }
+.q-num { color: var(--text3); min-width: 20px; font-size: 12px; flex-shrink: 0; }
+.ans-box { background: var(--info-bg); border-radius: 4px; padding: 1px 7px; font-size: 13px; color: var(--info); font-weight: 500; }
+
+/* ── Excel 上傳區 ── */
+.upload-zone {
+  border: 1.5px dashed var(--border2); border-radius: var(--radius-lg);
+  padding: 14px 10px; text-align: center; cursor: pointer;
+  transition: background .15s, border-color .15s;
+  background: var(--surface);
+}
+.upload-zone:hover, .upload-zone.drag-over {
+  background: var(--accent-bg); border-color: var(--accent);
+}
+.upload-icon { font-size: 22px; margin-bottom: 4px; }
+.upload-label { font-size: 12px; color: var(--text2); line-height: 1.6; }
+.upload-label strong { color: var(--text); }
+
+/* ── Print ── */
+@media print {
+  body { background: #fff; }
+  .app { display: block; height: auto; }
+  .sidebar, .header, .sheet-tabs, .preview-area > *:not(.ws-wrap) { display: none !important; }
+  .preview-area { padding: 0; background: #fff; }
+  .ws-wrap { box-shadow: none; border: none; border-radius: 0; max-width: 100%; padding: 1cm 1.5cm; }
+  .q-title { background: #f0f0f0 !important; }
+  .write-box { border-color: #999 !important; }
+  .radical-char { border-color: #999 !important; }
+  .ans-box { background: #deeeff !important; color: #1050a0 !important; }
+  .idiom-ans { color: #1050a0 !important; }
+  .write-box.ans { color: #1050a0 !important; background: #deeeff !important; }
+}
+</style>
+<script>
+// 動態載入 SheetJS，CDN 失敗時自動切換備援
+(function(){
+  const cdns = [
+    'https://cdn.jsdelivr.net/npm/xlsx@0.18.5/dist/xlsx.full.min.js',
+    'https://unpkg.com/xlsx@0.18.5/dist/xlsx.full.min.js',
+  ];
+  let idx = 0;
+  function tryLoad(){
+    if(idx >= cdns.length){ window._xlsxLoadFailed = true; return; }
+    const s = document.createElement('script');
+    s.src = cdns[idx++];
+    s.onerror = tryLoad;
+    s.onload = () => { window._xlsxReady = true; };
+    document.head.appendChild(s);
+  }
+  tryLoad();
+})();
+</script>
+</head>
+<body>
+<div class="app">
+
+<!-- ── 側欄 ── -->
+<div class="sidebar">
+  <div class="sidebar-scroll">
+
+    <div>
+      <div class="sec-title">匯入生字詞彙表</div>
+      <div style="margin-top:6px">
+
+        <!-- Excel 上傳 -->
+        <div class="upload-zone" id="xlsxZone" onclick="document.getElementById('xlsxInput').click()" ondragover="event.preventDefault();this.classList.add('drag-over')" ondragleave="this.classList.remove('drag-over')" ondrop="onXlsxDrop(event)">
+          <div class="upload-icon">📊</div>
+          <div class="upload-label">點擊或拖曳上傳<br><strong>教育百科匯出的 Excel 檔案</strong></div>
+        </div>
+        <input type="file" id="xlsxInput" accept=".xlsx" style="display:none" onchange="onXlsxSelected(event)">
+        <div class="help" style="margin-top:4px">到<a href="https://pedia.cloud.edu.tw/Bookmark/TextWord" target="_blank">教育百科生字詞彙表</a>選好課次，點「匯出所有詞條 Excel」後上傳，如果要自訂語詞，請用另一個版本。</div>
+        <div id="xlsxStatus" class="status"></div>
+      </div>
+    </div>
+
+    <hr class="divider">
+
+    <div>
+      <div class="sec-title">課名</div>
+      <div class="lesson-display" id="lessonDisplay">─</div>
+    </div>
+
+    <div>
+      <div class="sec-title">生字（每行一字）</div>
+      <textarea id="chars" rows="5" placeholder="擷取後自動填入，或手動輸入"></textarea>
+    </div>
+
+    <div>
+      <div class="sec-title">語詞（每行一個）</div>
+      <textarea id="words" rows="5" placeholder="每行一個語詞"></textarea>
+    </div>
+
+    <div>
+      <div class="sec-title">成語（四字，每行一個）</div>
+      <textarea id="idioms" rows="2" placeholder="每行一個四字成語" oninput="onIdiomsChange()"></textarea>
+      <div id="idiomSentSection" style="margin-top:8px;display:none">
+        <div style="margin-bottom:6px">
+          <span class="sec-title" style="margin:0">成語例句</span>
+        </div>
+        <div id="idiomSentList" class="idiom-sent-list"></div>
+      </div>
+    </div>
+
+  </div>
+
+  <div class="sidebar-footer">
+    <button class="btn btn-primary btn-full" id="genBtn" onclick="generate()">產生複習卷 ↗</button>
+    <div style="display:flex;gap:6px">
+      <button class="btn btn-save" style="flex:1" onclick="saveProgress()">💾 儲存進度</button>
+      <button class="btn btn-load" style="flex:1" onclick="loadProgress()">📂 載入進度</button>
+    </div>
+    <input type="file" id="loadFile" accept=".json" style="display:none" onchange="handleLoadFile(event)">
+  </div>
+</div>
+
+<!-- ── 主區 ── -->
+<div class="main">
+  <div class="header">
+    <div class="header-title">📋 國語複習卷產生器</div>
+    <div class="header-actions">
+      <button class="btn btn-sm" onclick="window.print()">🖨 列印</button>
+    </div>
+  </div>
+
+  <div class="preview-area" id="previewArea">
+    <div class="empty-state" id="emptyState">
+      <div class="empty-icon">📝</div>
+      <div class="empty-title">上傳教育百科 Excel，產生複習卷</div>
+      <div class="empty-tips">
+        步驟 1：到<a href="https://pedia.cloud.edu.tw/Bookmark/TextWord" target="_blank" style="color:var(--accent)">教育百科生字詞彙表</a>選好課次<br>
+        步驟 2：點「匯出所有詞條 Excel」下載檔案<br>
+        步驟 3：上傳 Excel，自動匯入生字語詞。如果要自訂語詞，請用另一個版本。<br>
+        步驟 4：按「產生複習卷」預覽並列印
+      </div>
+    </div>
+
+    <div id="sheetContainer" style="display:none">
+      <div class="sheet-tabs">
+        <button class="sheet-tab active" onclick="switchTab('q')">題目卷</button>
+        <button class="sheet-tab" onclick="switchTab('a')">答案卷</button>
+      </div>
+      <div id="qSheet" class="ws-wrap"></div>
+      <div id="aSheet" class="ws-wrap" style="display:none"></div>
+    </div>
+  </div>
+</div>
+
+</div><!-- .app -->
+
+<script>
+// ── SheetJS 動態載入 ──
+(function(){
+  const cdns=[
+    'https://cdn.jsdelivr.net/npm/xlsx@0.18.5/dist/xlsx.full.min.js',
+    'https://unpkg.com/xlsx@0.18.5/dist/xlsx.full.min.js'
+  ];
+  let i=0;
+  function tryLoad(){
+    if(i>=cdns.length){window._xlsxFailed=true;return;}
+    const s=document.createElement('script');
+    s.src=cdns[i++];
+    s.onerror=tryLoad;
+    s.onload=()=>{window._xlsxReady=true;};
+    document.head.appendChild(s);
+  }
+  tryLoad();
+})();
+
+// ── 字典快取（五年級下7~12課 ＋ 六年級上1~12課）──
+const dictCache={
+  // ── 五年級下：第七課 生活有感 ──
+  '縷':{z:'ㄌㄩˇ',r:'糸'},'勸':{z:'ㄑㄩㄢˋ',r:'力'},'莫':{z:'ㄇㄛˋ',r:'艸'},
+  '堪':{z:'ㄎㄢ',r:'土'},'編':{z:'ㄅㄧㄢ',r:'糸'},'禿':{z:'ㄊㄨ',r:'禾'},
+  '椏':{z:'ㄧㄚ',r:'木'},'畝':{z:'ㄇㄡˇ',r:'田'},'鑑':{z:'ㄐㄧㄢˋ',r:'金'},
+  '渠':{z:'ㄑㄩˊ',r:'木'},'澈':{z:'ㄔㄜˋ',r:'氵'},'陰':{z:'ㄧㄣ',r:'阜'},
+  '遺':{z:'ㄧˊ',r:'辶'},'憾':{z:'ㄏㄢˋ',r:'忄'},'繪':{z:'ㄏㄨㄟˋ',r:'糸'},
+  '竭':{z:'ㄐㄧㄝˊ',r:'立'},'絕':{z:'ㄐㄩㄝˊ',r:'糸'},
+  '金':{z:'ㄐㄧㄣ',r:'金'},'衣':{z:'ㄧ',r:'衣'},'織':{z:'ㄓ',r:'糸'},
+  '光':{z:'ㄍㄨㄤ',r:'儿'},'枝':{z:'ㄓ',r:'木'},'清':{z:'ㄑㄧㄥ',r:'氵'},
+  '描':{z:'ㄇㄧㄠˊ',r:'扌'},'枯':{z:'ㄎㄨ',r:'木'},
+  '源':{z:'ㄩㄢˊ',r:'氵'},'不':{z:'ㄅㄨˋ',r:'一'},
+  '導':{z:'ㄉㄠˇ',r:'寸'},'名':{z:'ㄇㄧㄥˊ',r:'口'},
+  '難':{z:'ㄋㄢˊ',r:'隹'},'數':{z:'ㄕㄨˋ',r:'攴'},
+  '定':{z:'ㄉㄧㄥˋ',r:'宀'},'水':{z:'ㄕㄨㄟˇ',r:'水'},
+  // ── 五年級下：第八課 懶人包大解密 ──
+  '媒':{z:'ㄇㄟˊ',r:'女'},'謂':{z:'ㄨㄟˋ',r:'言'},'詳':{z:'ㄒㄧㄤˊ',r:'言'},
+  '泛':{z:'ㄈㄢˋ',r:'氵'},'繁':{z:'ㄈㄢˊ',r:'糸'},'哏':{z:'ㄍㄣˊ',r:'口'},
+  '詼':{z:'ㄏㄨㄟ',r:'言'},'瀏':{z:'ㄌㄧㄡˊ',r:'氵'},'略':{z:'ㄌㄩㄝˋ',r:'田'},
+  '刪':{z:'ㄕㄢ',r:'刀'},'篇':{z:'ㄆㄧㄢ',r:'竹'},'婦':{z:'ㄈㄨˋ',r:'女'},
+  '頁':{z:'ㄧㄝˋ',r:'頁'},'價':{z:'ㄐㄧㄚˋ',r:'人'},'擷':{z:'ㄒㄧㄝˊ',r:'扌'},
+  '誤':{z:'ㄨˋ',r:'言'},'澄':{z:'ㄔㄥˊ',r:'氵'},'謠':{z:'ㄧㄠˊ',r:'言'},
+  '妨':{z:'ㄈㄤˊ',r:'女'},
+  '體':{z:'ㄊㄧˇ',r:'骨'},'所':{z:'ㄙㄨㄛˇ',r:'戶'},'細':{z:'ㄒㄧˋ',r:'糸'},
+  '廣':{z:'ㄍㄨㄤˇ',r:'广'},'多':{z:'ㄉㄨㄛ',r:'夕'},'諧':{z:'ㄒㄧㄝˊ',r:'言'},
+  '覽':{z:'ㄌㄢˇ',r:'見'},'省':{z:'ㄕㄥˇ',r:'目'},'除':{z:'ㄔㄨˊ',r:'阜'},
+  '主':{z:'ㄓㄨˇ',r:'丶'},'取':{z:'ㄑㄩˇ',r:'又'},'解':{z:'ㄐㄧㄝˇ',r:'角'},
+  '言':{z:'ㄧㄢˊ',r:'言'},'笑':{z:'ㄒㄧㄠˋ',r:'竹'},
+  // ── 五年級下：第九課 良言一句三冬暖 ──
+  '疏':{z:'ㄕㄨ',r:'疋'},'謹':{z:'ㄐㄧㄣˇ',r:'言'},'懇':{z:'ㄎㄣˇ',r:'心'},
+  '誼':{z:'ㄧˋ',r:'言'},'訓':{z:'ㄒㄩㄣˋ',r:'言'},'委':{z:'ㄨㄟˇ',r:'女'},
+  '婉':{z:'ㄨㄢˇ',r:'女'},'懈':{z:'ㄒㄧㄝˋ',r:'忄'},'刀':{z:'ㄉㄠ',r:'刀'},
+  '迥':{z:'ㄐㄩㄥˇ',r:'辶'},'恰':{z:'ㄑㄧㄚˋ',r:'忄'},'勵':{z:'ㄌㄧˋ',r:'力'},
+  '渾':{z:'ㄏㄨㄣˊ',r:'氵'},'獲':{z:'ㄏㄨㄛˊ',r:'犬'},'敵':{z:'ㄉㄧˊ',r:'攴'},
+  '仗':{z:'ㄓㄤˋ',r:'人'},'榮':{z:'ㄖㄨㄥˊ',r:'木'},'劍':{z:'ㄐㄧㄢˋ',r:'刀'},
+  '失':{z:'ㄕ',r:'大'},'慎':{z:'ㄕㄣˋ',r:'忄'},'誠':{z:'ㄔㄥˊ',r:'言'},
+  '友':{z:'ㄧㄡˇ',r:'又'},'練':{z:'ㄌㄧㄢˋ',r:'糸'},'然':{z:'ㄖㄢˊ',r:'火'},
+  '好':{z:'ㄏㄠˇ',r:'女'},'鼓':{z:'ㄍㄨˇ',r:'鼓'},'得':{z:'ㄉㄜˊ',r:'彳'},
+  '軍':{z:'ㄐㄩㄣ',r:'車'},'敗':{z:'ㄅㄞˋ',r:'攴'},'利':{z:'ㄌㄧˋ',r:'刀'},
+  '無':{z:'ㄨˊ',r:'火'},'可':{z:'ㄎㄜˇ',r:'口'},'擊':{z:'ㄐㄧ',r:'手'},
+  '單':{z:'ㄉㄢ',r:'口'},'直':{z:'ㄓˊ',r:'目'},'入':{z:'ㄖㄨˋ',r:'入'},
+  '覺':{z:'ㄐㄩㄝˊ',r:'見'},
+  '忽':{z:'ㄏㄨ',r:'心'},'切':{z:'ㄑㄧㄝ',r:'刀'},'託':{z:'ㄊㄨㄛ',r:'言'},
+  '轉':{z:'ㄓㄨㄢˇ',r:'車'},'鬆':{z:'ㄙㄨㄥ',r:'木'},'具':{z:'ㄐㄩˋ',r:'八'},
+  '異':{z:'ㄧˋ',r:'田'},'激':{z:'ㄐㄧ',r:'氵'},'厚':{z:'ㄏㄡˋ',r:'厂'},
+  '天':{z:'ㄊㄧㄢ',r:'大'},'打':{z:'ㄉㄚˇ',r:'扌'},'寶':{z:'ㄅㄠˇ',r:'宀'},
+  // ── 五年級下：第十課 擅長推理的人 ──
+  '呎':{z:'ㄔˇ',r:'口'},'鼻':{z:'ㄅㄧˊ',r:'鼻'},'廓':{z:'ㄎㄨㄛˋ',r:'广'},
+  '劑':{z:'ㄐㄧˋ',r:'刀'},'娓':{z:'ㄨㄟˇ',r:'女'},'邏':{z:'ㄌㄨㄛˊ',r:'辶'},
+  '輯':{z:'ㄐㄧˊ',r:'車'},'瀑':{z:'ㄆㄨˋ',r:'氵'},'謬':{z:'ㄇㄧㄡˋ',r:'言'},
+  '露':{z:'ㄌㄨˋ',r:'雨'},'釋':{z:'ㄕˋ',r:'釆'},'黝':{z:'ㄧㄡˇ',r:'黑'},
+  '腕':{z:'ㄨㄢˋ',r:'月'},'皙':{z:'ㄒㄧ',r:'白'},'臂':{z:'ㄅㄧˋ',r:'肉'},
+  '鷹':{z:'ㄧㄥ',r:'鳥'},'勾':{z:'ㄍㄡ',r:'勹'},'輪':{z:'ㄌㄨㄣˊ',r:'車'},
+  '藥':{z:'ㄧㄠˋ',r:'艸'},'布':{z:'ㄅㄨˋ',r:'巾'},'論':{z:'ㄌㄨㄣˋ',r:'言'},
+  '透':{z:'ㄊㄡˋ',r:'辶'},'黑':{z:'ㄏㄟ',r:'黑'},'手':{z:'ㄕㄡˇ',r:'手'},
+  '白':{z:'ㄅㄞˊ',r:'白'},'道':{z:'ㄉㄠˋ',r:'辶'},'來':{z:'ㄌㄞˊ',r:'木'},
+  '英':{z:'ㄧㄥ',r:'艸'},'膀':{z:'ㄆㄤˊ',r:'肉'},
+  // ── 五年級下：第十一課 草船借箭 ──
+  '帳':{z:'ㄓㄤˋ',r:'巾'},'辭':{z:'ㄘˊ',r:'舌'},'督':{z:'ㄉㄨ',r:'目'},
+  '殺':{z:'ㄕㄚ',r:'殳'},'侍':{z:'ㄕˋ',r:'人'},'酬':{z:'ㄔㄡˊ',r:'酉'},
+  '詐':{z:'ㄓㄚˋ',r:'言'},'匠':{z:'ㄐㄧㄤˋ',r:'匚'},'延':{z:'ㄧㄢˊ',r:'廴'},
+  '幔':{z:'ㄇㄢˋ',r:'巾'},'紮':{z:'ㄓㄚ',r:'糸'},'牽':{z:'ㄑㄧㄢ',r:'牛'},
+  '吶':{z:'ㄋㄚˋ',r:'口'},'率':{z:'ㄕㄨㄞˋ',r:'玄'},'抵':{z:'ㄉㄧˇ',r:'扌'},
+  '擋':{z:'ㄉㄤˇ',r:'扌'},'恍':{z:'ㄏㄨㄤˇ',r:'忄'},'丞':{z:'ㄔㄥˊ',r:'一'},
+  '庫':{z:'ㄎㄨˋ',r:'广'},
+  '推':{z:'ㄊㄨㄟ',r:'扌'},'都':{z:'ㄉㄨ',r:'邑'},'衛':{z:'ㄨㄟˋ',r:'行'},
+  '勞':{z:'ㄌㄠˊ',r:'力'},'拖':{z:'ㄊㄨㄛ',r:'扌'},'連':{z:'ㄌㄧㄢˊ',r:'辶'},
+  '喊':{z:'ㄏㄢˇ',r:'口'},'相':{z:'ㄒㄧㄤ',r:'目'},'房':{z:'ㄈㄤˊ',r:'戶'},
+  '大':{z:'ㄉㄚˋ',r:'大'},'悟':{z:'ㄨˋ',r:'忄'},
+  '篷':{z:'ㄆㄥˊ',r:'竹'},'害':{z:'ㄏㄞˋ',r:'宀'},'欺':{z:'ㄑㄧ',r:'欠'},
+  '工':{z:'ㄍㄨㄥ',r:'工'},'伸':{z:'ㄕㄣ',r:'人'},'帷':{z:'ㄨㄟˊ',r:'巾'},
+  '實':{z:'ㄕˊ',r:'宀'},'掛':{z:'ㄍㄨㄚˋ',r:'扌'},'達':{z:'ㄉㄚˊ',r:'辶'},
+  '阻':{z:'ㄗㄨˇ',r:'阜'},'惚':{z:'ㄏㄨ',r:'忄'},'存':{z:'ㄘㄨㄣˊ',r:'子'},
+  '效':{z:'ㄒㄧㄠˋ',r:'攴'},
+  // ── 五年級下：第十二課 三個問題 ──
+  '佳':{z:'ㄐㄧㄚ',r:'人'},'避':{z:'ㄅㄧˋ',r:'辶'},'儘':{z:'ㄐㄧㄣˇ',r:'人'},
+  '茅':{z:'ㄇㄠˊ',r:'艸'},'睿':{z:'ㄖㄨㄟˋ',r:'目'},'鏟':{z:'ㄔㄢˇ',r:'金'},
+  '鬍':{z:'ㄏㄨˊ',r:'髟'},'虛':{z:'ㄒㄩ',r:'虍'},'呻':{z:'ㄕㄣ',r:'口'},
+  '血':{z:'ㄒㄧㄝˇ',r:'血'},'疲':{z:'ㄆㄧˊ',r:'疒'},'累':{z:'ㄌㄟˋ',r:'糸'},
+  '檻':{z:'ㄎㄢˇ',r:'木'},'諒':{z:'ㄌㄧㄤˋ',r:'言'},'財':{z:'ㄘㄞˊ',r:'貝'},
+  '誓':{z:'ㄕˋ',r:'言'},'仇':{z:'ㄔㄡˊ',r:'人'},'宮':{z:'ㄍㄨㄥ',r:'宀'},
+  '豁':{z:'ㄏㄨㄛ',r:'谷'},
+  '免':{z:'ㄇㄧㄢˇ',r:'儿'},'原':{z:'ㄩㄢˊ',r:'厂'},'吟':{z:'ㄧㄣˊ',r:'口'},
+  '報':{z:'ㄅㄠˋ',r:'土'},'子':{z:'ㄗˇ',r:'子'},'屋':{z:'ㄨ',r:'尸'},
+  '弱':{z:'ㄖㄨㄛˋ',r:'弓'},'智':{z:'ㄓˋ',r:'日'},'朗':{z:'ㄌㄤˇ',r:'月'},
+  '止':{z:'ㄓˇ',r:'止'},'王':{z:'ㄨㄤˊ',r:'王'},'產':{z:'ㄔㄢˇ',r:'生'},
+  '發':{z:'ㄈㄚ',r:'癶'},'管':{z:'ㄍㄨㄢˇ',r:'竹'},'門':{z:'ㄇㄣˊ',r:'門'},
+  '開':{z:'ㄎㄞ',r:'門'},
+  '節':{z:'ㄐㄧㄝˊ',r:'竹'},'鬚':{z:'ㄒㄩ',r:'髟'},'心':{z:'ㄒㄧㄣ',r:'心'},
+  '液':{z:'ㄧˋ',r:'氵'},'殿':{z:'ㄉㄧㄢˋ',r:'殳'},'恨':{z:'ㄏㄣˋ',r:'忄'},
+  // ── 六年級上：第一課 遇見自己 ──
+  '皺':{z:'ㄓㄡˋ',r:'皮'},'晃':{z:'ㄏㄨㄤˇ',r:'日'},'弄':{z:'ㄋㄨㄥˋ',r:'廾'},
+  '摯':{z:'ㄓˋ',r:'手'},'蝴':{z:'ㄏㄨˊ',r:'虫'},'蝶':{z:'ㄉㄧㄝˊ',r:'虫'},
+  '蛹':{z:'ㄩㄥˇ',r:'虫'},'翼':{z:'ㄧˋ',r:'羽'},'註':{z:'ㄓㄨˋ',r:'言'},
+  '儲':{z:'ㄔㄨˊ',r:'人'},
+  '眼':{z:'ㄧㄢˇ',r:'目'},'臉':{z:'ㄌㄧㄢˇ',r:'肉'},'雙':{z:'ㄕㄨㄤ',r:'隹'},
+  '破':{z:'ㄆㄛˋ',r:'石'},'碎':{z:'ㄘㄨㄟˋ',r:'石'},'蛻':{z:'ㄊㄨㄟˋ',r:'虫'},
+  // ── 六年級上：第二課 為什麼大家不理我？ ──
+  '眶':{z:'ㄎㄨㄤˋ',r:'目'},'固':{z:'ㄍㄨˋ',r:'囗'},'執':{z:'ㄓˊ',r:'土'},
+  '辯':{z:'ㄅㄧㄢˋ',r:'言'},'胞':{z:'ㄅㄠ',r:'肉'},'胎':{z:'ㄊㄞ',r:'肉'},
+  '盼':{z:'ㄆㄢˋ',r:'目'},'郵':{z:'ㄧㄡˊ',r:'邑'},'暈':{z:'ㄩㄣˋ',r:'日'},
+  '稚':{z:'ㄓˋ',r:'禾'},'慘':{z:'ㄘㄢˇ',r:'忄'},'憤':{z:'ㄈㄣˋ',r:'忄'},
+  '慨':{z:'ㄎㄞˋ',r:'忄'},'狠':{z:'ㄏㄣˇ',r:'犬'},'憂':{z:'ㄧㄡ',r:'心'},
+  '涕':{z:'ㄊㄧˋ',r:'氵'},'慰':{z:'ㄨㄟˋ',r:'心'},'寞':{z:'ㄇㄛˋ',r:'宀'},
+  '孤':{z:'ㄍㄨ',r:'子'},'獨':{z:'ㄉㄨˊ',r:'犬'},'沉':{z:'ㄔㄣˊ',r:'氵'},
+  '默':{z:'ㄇㄛˋ',r:'黑'},'責':{z:'ㄗㄜˊ',r:'貝'},'愧':{z:'ㄎㄨㄟˋ',r:'忄'},
+  // ── 六年級上：第三課 孔子說的話 ──
+  '杏':{z:'ㄒㄧㄥˋ',r:'木'},'婆':{z:'ㄆㄛˊ',r:'女'},'娑':{z:'ㄙㄨㄛ',r:'女'},
+  '鏗':{z:'ㄎㄥ',r:'金'},'鏘':{z:'ㄑㄧㄤ',r:'金'},'撫':{z:'ㄈㄨˇ',r:'扌'},
+  '壇':{z:'ㄊㄢˊ',r:'土'},'徒':{z:'ㄊㄨˊ',r:'彳'},'鍊':{z:'ㄌㄧㄢˋ',r:'金'},
+  '曰':{z:'ㄩㄝ',r:'曰'},'矣':{z:'ㄧˇ',r:'矢'},'舊':{z:'ㄐㄧㄡˋ',r:'臼'},
+  '焉':{z:'ㄧㄢ',r:'火'},'亦':{z:'ㄧˋ',r:'亠'},'辨':{z:'ㄅㄧㄢˋ',r:'刀'},
+  '警':{z:'ㄐㄧㄥˇ',r:'言'},'惕':{z:'ㄊㄧˋ',r:'忄'},'慧':{z:'ㄏㄨㄟˋ',r:'心'},
+  '絃':{z:'ㄒㄧㄢˊ',r:'糸'},'誦':{z:'ㄙㄨㄥˋ',r:'言'},'禮':{z:'ㄌㄧˇ',r:'示'},
+  '義':{z:'ㄧˋ',r:'羊'},'仁':{z:'ㄖㄣˊ',r:'人'},
+  // ── 六年級上：第四課 向大自然學習 ──
+  '鰭':{z:'ㄑㄧˊ',r:'魚'},'划':{z:'ㄏㄨㄚˊ',r:'刀'},'奧':{z:'ㄠˋ',r:'大'},
+  '仿':{z:'ㄈㄤˇ',r:'人'},'迫':{z:'ㄆㄛˋ',r:'辶'},'蚊':{z:'ㄨㄣˊ',r:'虫'},
+  '膚':{z:'ㄈㄨ',r:'肉'},'鋸':{z:'ㄐㄩˋ',r:'金'},'劃':{z:'ㄏㄨㄚˋ',r:'刀'},
+  '擴':{z:'ㄎㄨㄛˋ',r:'扌'},'奈':{z:'ㄋㄞˋ',r:'大'},'構':{z:'ㄍㄡˋ',r:'木'},
+  '鵰':{z:'ㄉㄧㄠ',r:'鳥'},'霸':{z:'ㄅㄚˋ',r:'雨'},'翹':{z:'ㄑㄧㄠˋ',r:'羽'},
+  '垂':{z:'ㄔㄨㄟˊ',r:'土'},
+  '啟':{z:'ㄑㄧˇ',r:'口'},'示':{z:'ㄕˋ',r:'示'},'模':{z:'ㄇㄛˊ',r:'木'},
+  // ── 六年級上：第五課 樹 ──
+  '施':{z:'ㄕ',r:'方'},'濘':{z:'ㄋㄧㄥˋ',r:'氵'},'躁':{z:'ㄗㄠˋ',r:'足'},
+  '霎':{z:'ㄕㄚˋ',r:'雨'},'幹':{z:'ㄍㄢˋ',r:'干'},'典':{z:'ㄉㄧㄢˇ',r:'八'},
+  '賀':{z:'ㄏㄜˋ',r:'貝'},'遮':{z:'ㄓㄜ',r:'辶'},'雋':{z:'ㄐㄩㄢˋ',r:'隹'},
+  '踏':{z:'ㄊㄚˋ',r:'足'},'穩':{z:'ㄨㄣˇ',r:'禾'},'稀':{z:'ㄒㄧ',r:'禾'},
+  '襟':{z:'ㄐㄧㄣ',r:'衣'},'酥':{z:'ㄙㄨ',r:'酉'},'庇':{z:'ㄅㄧˋ',r:'广'},
+  '栽':{z:'ㄗㄞ',r:'木'},
+  '蔭':{z:'ㄧㄣˋ',r:'艸'},'泥':{z:'ㄋㄧˊ',r:'氵'},'樹':{z:'ㄕㄨˋ',r:'木'},
+  // ── 六年級上：第六課 善用自嘲，展現幽默 ──
+  '嘲':{z:'ㄔㄠˊ',r:'口'},'僵':{z:'ㄐㄧㄤ',r:'人'},
+  '侃':{z:'ㄎㄢˇ',r:'人'},'競':{z:'ㄐㄧㄥˋ',r:'立'},'醜':{z:'ㄔㄡˇ',r:'酉'},
+  '哄':{z:'ㄏㄨㄥˋ',r:'口'},'判':{z:'ㄆㄢˋ',r:'刀'},'諷':{z:'ㄈㄥˋ',r:'言'},
+  '丐':{z:'ㄍㄞˋ',r:'一'},'貶':{z:'ㄅㄧㄢˇ',r:'貝'},'捏':{z:'ㄋㄧㄝ',r:'扌'},
+  '吻':{z:'ㄨㄣˇ',r:'口'},'坦':{z:'ㄊㄢˇ',r:'土'},'魅':{z:'ㄇㄟˋ',r:'鬼'},
+  '幽':{z:'ㄧㄡ',r:'幺'},'觀':{z:'ㄍㄨㄢ',r:'見'},
+  // ── 六年級上：第七課 跟著公共藝術去旅行 ──
+  '姨':{z:'ㄧˊ',r:'女'},'雕':{z:'ㄉㄧㄠ',r:'隹'},'拓':{z:'ㄊㄨㄛˋ',r:'扌'},
+  '蕨':{z:'ㄐㄩㄝˊ',r:'艸'},'梅':{z:'ㄇㄟˊ',r:'木'},'佇':{z:'ㄓㄨˋ',r:'人'},
+  '冽':{z:'ㄌㄧㄝˋ',r:'冫'},'澤':{z:'ㄗㄜˊ',r:'氵'},'苞':{z:'ㄅㄠ',r:'艸'},
+  '錦':{z:'ㄐㄧㄣˇ',r:'金'},'鄒':{z:'ㄗㄡ',r:'邑'},'眨':{z:'ㄓㄚˇ',r:'目'},
+  '鏽':{z:'ㄒㄧㄡˋ',r:'金'},'鋼':{z:'ㄍㄤ',r:'金'},'涵':{z:'ㄏㄢˊ',r:'氵'},
+  '銅':{z:'ㄊㄨㄥˊ',r:'金'},'籍':{z:'ㄐㄧˊ',r:'竹'},
+  '公':{z:'ㄍㄨㄥ',r:'八'},'共':{z:'ㄍㄨㄥˋ',r:'八'},'藝':{z:'ㄧˋ',r:'艸'},
+  '術':{z:'ㄕㄨˋ',r:'行'},'旅':{z:'ㄌㄩˇ',r:'方'},'行':{z:'ㄒㄧㄥˊ',r:'行'},
+  // ── 六年級上：第八課 街頭藝術家 ──
+  '墩':{z:'ㄉㄨㄣ',r:'土'},'塗':{z:'ㄊㄨˊ',r:'土'},'撇':{z:'ㄆㄧㄝ',r:'扌'},
+  '咧':{z:'ㄌㄧㄝ',r:'口'},'攏':{z:'ㄌㄨㄥˇ',r:'扌'},'副':{z:'ㄈㄨˋ',r:'刀'},
+  '羈':{z:'ㄐㄧ',r:'网'},'伙':{z:'ㄏㄨㄛˇ',r:'人'},'鈔':{z:'ㄔㄠ',r:'金'},
+  '幣':{z:'ㄅㄧˋ',r:'巾'},'喇':{z:'ㄌㄚ',r:'口'},'脹':{z:'ㄓㄤˋ',r:'肉'},
+  '筋':{z:'ㄐㄧㄣ',r:'竹'},'儼':{z:'ㄧㄢˇ',r:'人'},'廂':{z:'ㄒㄧㄤ',r:'广'},
+  '弦':{z:'ㄒㄧㄢˊ',r:'弓'},'矩':{z:'ㄐㄩˇ',r:'矢'},'羨':{z:'ㄒㄧㄢˋ',r:'羊'},
+  '街':{z:'ㄐㄧㄝ',r:'行'},'頭':{z:'ㄊㄡˊ',r:'頁'},
+  // ── 六年級上：第九課 孫翠鳳和歌仔戲 ──
+  '鬟':{z:'ㄏㄨㄢˊ',r:'髟'},'涯':{z:'ㄧㄚˊ',r:'氵'},'劈':{z:'ㄆㄧ',r:'刀'},
+  '腿':{z:'ㄊㄨㄟˇ',r:'肉'},'倍':{z:'ㄅㄟˋ',r:'人'},'邁':{z:'ㄇㄞˋ',r:'辶'},
+  '獅':{z:'ㄕ',r:'犬'},'丑':{z:'ㄔㄡˇ',r:'丑'},'甘':{z:'ㄍㄢ',r:'甘'},
+  '井':{z:'ㄐㄧㄥˇ',r:'二'},'騰':{z:'ㄊㄥˊ',r:'馬'},'素':{z:'ㄙㄨˋ',r:'糸'},
+  '絢':{z:'ㄒㄩㄢˋ',r:'糸'},'柱':{z:'ㄓㄨˋ',r:'木'},'吊':{z:'ㄉㄧㄠˋ',r:'口'},
+  '蘭':{z:'ㄌㄢˊ',r:'艸'},'尤':{z:'ㄧㄡˊ',r:'尤'},
+  '歌':{z:'ㄍㄜ',r:'欠'},'仔':{z:'ㄗˇ',r:'人'},'戲':{z:'ㄒㄧˋ',r:'戈'},
+  '舞':{z:'ㄨˇ',r:'舛'},'台':{z:'ㄊㄞˊ',r:'口'},'翻':{z:'ㄈㄢ',r:'羽'},
+  // ── 六年級上：第十課 過故人莊 ──
+  '莊':{z:'ㄓㄨㄤ',r:'艸'},'暢':{z:'ㄔㄤˋ',r:'日'},'黍':{z:'ㄕㄨˇ',r:'黍'},
+  '郭':{z:'ㄍㄨㄛ',r:'邑'},'斜':{z:'ㄒㄧㄝˊ',r:'斗'},'軒':{z:'ㄒㄩㄢ',r:'車'},
+  '桑':{z:'ㄙㄤ',r:'木'},'菊':{z:'ㄐㄩˊ',r:'艸'},'穀':{z:'ㄍㄨˇ',r:'禾'},
+  '曆':{z:'ㄌㄧˋ',r:'日'},'綿':{z:'ㄇㄧㄢˊ',r:'糸'},'殷':{z:'ㄧㄣ',r:'殳'},
+  '勤':{z:'ㄑㄧㄣˊ',r:'力'},'樸':{z:'ㄆㄨˊ',r:'木'},'訂':{z:'ㄉㄧㄥˋ',r:'言'},
+  '故':{z:'ㄍㄨˋ',r:'攴'},'人':{z:'ㄖㄣˊ',r:'人'},
+  // ── 六年級上：第十一課 走一段海岸 ──
+  '蹋':{z:'ㄊㄚˋ',r:'足'},'愁':{z:'ㄔㄡˊ',r:'心'},'岩':{z:'ㄧㄢˊ',r:'山'},
+  '濤':{z:'ㄊㄠ',r:'氵'},'洶':{z:'ㄒㄩㄥ',r:'氵'},'湧':{z:'ㄩㄥˇ',r:'氵'},
+  '瑣':{z:'ㄙㄨㄛˇ',r:'玉'},'礫':{z:'ㄌㄧˋ',r:'石'},'豆':{z:'ㄉㄡˋ',r:'豆'},
+  '鹽':{z:'ㄧㄢˊ',r:'鹵'},'叨':{z:'ㄉㄠ',r:'口'},'泣':{z:'ㄑㄧˋ',r:'氵'},
+  '頰':{z:'ㄐㄧㄚˊ',r:'頁'},'蟹':{z:'ㄒㄧㄝˋ',r:'虫'},'挽':{z:'ㄨㄢˇ',r:'扌'},
+  '海':{z:'ㄏㄞˇ',r:'氵'},'岸':{z:'ㄢˋ',r:'山'},'浪':{z:'ㄌㄤˋ',r:'氵'},
+  '沙':{z:'ㄕㄚ',r:'氵'},'貝':{z:'ㄅㄟˋ',r:'貝'},'殼':{z:'ㄎㄜˊ',r:'殳'},
+  // ── 六年級上：第十二課 存根 ──
+  '銜':{z:'ㄒㄧㄢˊ',r:'金'},'割':{z:'ㄍㄜ',r:'刀'},'嫁':{z:'ㄐㄧㄚˋ',r:'女'},
+  '辛':{z:'ㄒㄧㄣ',r:'辛'},'販':{z:'ㄈㄢˋ',r:'貝'},'憑':{z:'ㄆㄧㄥˊ',r:'心'},
+  '鑿':{z:'ㄗㄠˋ',r:'金'},'傢':{z:'ㄐㄧㄚ',r:'人'},'駁':{z:'ㄅㄛˊ',r:'馬'},
+  '誣':{z:'ㄨ',r:'言'},'監':{z:'ㄐㄧㄢˋ',r:'皿'},'蒂':{z:'ㄉㄧˋ',r:'艸'},
+  '莖':{z:'ㄐㄧㄥ',r:'艸'},'粗':{z:'ㄘㄨ',r:'米'},'毫':{z:'ㄏㄠˊ',r:'毛'},
+  '根':{z:'ㄍㄣ',r:'木'},'植':{z:'ㄓˊ',r:'木'},'物':{z:'ㄨˋ',r:'牛'},
+  '生':{z:'ㄕㄥ',r:'生'},'命':{z:'ㄇㄧㄥˋ',r:'口'},
+  // ── 通用常見字 ──
+  '力':{z:'ㄌㄧˋ',r:'力'},'口':{z:'ㄎㄡˇ',r:'口'},'塑':{z:'ㄙㄨˋ',r:'土'},
+  '晒':{z:'ㄕㄞˋ',r:'日'},'石':{z:'ㄕˊ',r:'石'},'票':{z:'ㄆㄧㄠˋ',r:'示'},
+  '稱':{z:'ㄔㄥ',r:'禾'},'規':{z:'ㄍㄨㄟ',r:'見'},'角':{z:'ㄐㄧㄠˇ',r:'角'},
+  '重':{z:'ㄓㄨㄥˋ',r:'里'},'錢':{z:'ㄑㄧㄢˊ',r:'金'},'類':{z:'ㄌㄟˋ',r:'頁'},
+  '倒':{z:'ㄉㄠˋ',r:'人'},'巨':{z:'ㄐㄩˋ',r:'工'},'巴':{z:'ㄅㄚ',r:'己'},
+  '市':{z:'ㄕˋ',r:'巾'},'自':{z:'ㄗˋ',r:'自'},'也':{z:'ㄧㄝˇ',r:'乙'},
+  '向':{z:'ㄒㄧㄤˋ',r:'口'},'回':{z:'ㄏㄨㄟˊ',r:'囗'},'圖':{z:'ㄊㄨˊ',r:'囗'},
+  '園':{z:'ㄩㄢˊ',r:'囗'},'團':{z:'ㄊㄨㄢˊ',r:'囗'},'低':{z:'ㄉㄧ',r:'人'},
+  '依':{z:'ㄧ',r:'人'},'元':{z:'ㄩㄢˊ',r:'儿'},'其':{z:'ㄑㄧˊ',r:'八'},
+  '分':{z:'ㄈㄣ',r:'刀'},'冷':{z:'ㄌㄥˇ',r:'冫'},'反':{z:'ㄈㄢˇ',r:'又'},
+  '收':{z:'ㄕㄡ',r:'攴'},'時':{z:'ㄕˊ',r:'日'},'書':{z:'ㄕㄨ',r:'曰'},
+  '望':{z:'ㄨㄤˋ',r:'月'},'搖':{z:'ㄧㄠˊ',r:'扌'},'擔':{z:'ㄉㄢ',r:'扌'},
+  '授':{z:'ㄕㄡˋ',r:'扌'},'持':{z:'ㄔˊ',r:'扌'},'拿':{z:'ㄋㄚˊ',r:'手'},
+  '指':{z:'ㄓˇ',r:'扌'},'批':{z:'ㄆㄧ',r:'扌'},'捉':{z:'ㄓㄨㄛ',r:'扌'},
+  '急':{z:'ㄐㄧˊ',r:'心'},'意':{z:'ㄧˋ',r:'心'},'哀':{z:'ㄞ',r:'口'},
+  '問':{z:'ㄨㄣˋ',r:'門'},'場':{z:'ㄔㄤˊ',r:'土'},'堂':{z:'ㄊㄤˊ',r:'土'},
+  '型':{z:'ㄒㄧㄥˊ',r:'土'},'張':{z:'ㄓㄤ',r:'弓'},'從':{z:'ㄘㄨㄥˊ',r:'彳'},
+  '真':{z:'ㄓㄣ',r:'目'},'確':{z:'ㄑㄩㄝˋ',r:'石'},'精':{z:'ㄐㄧㄥ',r:'米'},
+  '糟':{z:'ㄗㄠ',r:'米'},'紙':{z:'ㄓˇ',r:'糸'},'絲':{z:'ㄙ',r:'糸'},
+  '絮':{z:'ㄒㄩˋ',r:'糸'},'結':{z:'ㄐㄧㄝ',r:'糸'},'車':{z:'ㄔㄜ',r:'車'},
+  '選':{z:'ㄒㄩㄢˇ',r:'辶'},'永':{z:'ㄩㄥˇ',r:'水'},'牢':{z:'ㄌㄠˊ',r:'牛'},
+  '的':{z:'ㄉㄜ',r:'白'},'立':{z:'ㄌㄧˋ',r:'立'},'簇':{z:'ㄘㄨˋ',r:'竹'},
+  '皮':{z:'ㄆㄧˊ',r:'皮'},'民':{z:'ㄇㄧㄣˊ',r:'氏'},'農':{z:'ㄋㄨㄥˊ',r:'辰'},
+  '阿':{z:'ㄚ',r:'阜'},'陽':{z:'ㄧㄤˊ',r:'阜'},'青':{z:'ㄑㄧㄥ',r:'青'},
+  '靠':{z:'ㄎㄠˋ',r:'非'},'麗':{z:'ㄌㄧˋ',r:'鹿'},'齒':{z:'ㄔˇ',r:'齒'},
+  '護':{z:'ㄏㄨˋ',r:'言'},'調':{z:'ㄉㄧㄠˋ',r:'言'},'訴':{z:'ㄙㄨˋ',r:'言'},
+  '談':{z:'ㄊㄢˊ',r:'言'},'妙':{z:'ㄇㄧㄠˋ',r:'女'},'寂':{z:'ㄐㄧˊ',r:'宀'},
+  '容':{z:'ㄖㄨㄥˊ',r:'宀'},'學':{z:'ㄒㄩㄝˊ',r:'子'},'幼':{z:'ㄧㄡˋ',r:'幺'},
+  '小':{z:'ㄒㄧㄠˇ',r:'小'},'無':{z:'ㄨˊ',r:'火'},'花':{z:'ㄏㄨㄚ',r:'艸'},
+  '草':{z:'ㄘㄠˇ',r:'艸'},'苦':{z:'ㄎㄨˇ',r:'艸'},'菜':{z:'ㄘㄞˋ',r:'艸'},
+  '印':{z:'ㄧㄣˋ',r:'卩'},'告':{z:'ㄍㄠˋ',r:'口'},
+};
+
+// ── 另造語詞備用庫（各課未涵蓋生字）──
+const FALLBACK={
+  // 五年級下第七課
+  '勸':{word:'勸導',chars:[{c:'勸',t:true},{c:'導',t:false}]},
+  '莫':{word:'莫名',chars:[{c:'莫',t:true},{c:'名',t:false}]},
+  '堪':{word:'難堪',chars:[{c:'難',t:false},{c:'堪',t:true}]},
+  '畝':{word:'畝數',chars:[{c:'畝',t:true},{c:'數',t:false}]},
+  '鑑':{word:'鑑定',chars:[{c:'鑑',t:true},{c:'定',t:false}]},
+  '渠':{word:'水渠',chars:[{c:'水',t:false},{c:'渠',t:true}]},
+  '陰':{word:'光陰',chars:[{c:'光',t:false},{c:'陰',t:true}]},
+  '絕':{word:'絕對',chars:[{c:'絕',t:true},{c:'對',t:false}]},
+  // 五年級下第八課
+  '哏':{word:'笑哏',chars:[{c:'笑',t:false},{c:'哏',t:true}]},
+  '價':{word:'價值',chars:[{c:'價',t:true},{c:'值',t:false}]},
+  '篇':{word:'篇章',chars:[{c:'篇',t:true},{c:'章',t:false}]},
+  '頁':{word:'頁數',chars:[{c:'頁',t:true},{c:'數',t:false}]},
+  // 五年級下第九課
+  '疏':{word:'疏忽',chars:[{c:'疏',t:true},{c:'忽',t:false}]},
+  '委':{word:'委託',chars:[{c:'委',t:true},{c:'託',t:false}]},
+  '婉':{word:'婉轉',chars:[{c:'婉',t:true},{c:'轉',t:false}]},
+  '懈':{word:'鬆懈',chars:[{c:'鬆',t:false},{c:'懈',t:true}]},
+  '刀':{word:'刀具',chars:[{c:'刀',t:true},{c:'具',t:false}]},
+  '迥':{word:'迥異',chars:[{c:'迥',t:true},{c:'異',t:false}]},
+  '勵':{word:'激勵',chars:[{c:'激',t:false},{c:'勵',t:true}]},
+  '渾':{word:'渾厚',chars:[{c:'渾',t:true},{c:'厚',t:false}]},
+  // 五年級下第十課
+  '呎':{word:'英呎',chars:[{c:'英',t:false},{c:'呎',t:true}]},
+  '娓':{word:'娓娓',chars:[{c:'娓',t:true},{c:'娓',t:true}]},
+  '臂':{word:'臂膀',chars:[{c:'臂',t:true},{c:'膀',t:false}]},
+  // 五年級下第十一課
+  '帳':{word:'帳篷',chars:[{c:'帳',t:true},{c:'篷',t:false}]},
+  '殺':{word:'殺害',chars:[{c:'殺',t:true},{c:'害',t:false}]},
+  '詐':{word:'欺詐',chars:[{c:'欺',t:false},{c:'詐',t:true}]},
+  '匠':{word:'工匠',chars:[{c:'工',t:false},{c:'匠',t:true}]},
+  '幔':{word:'帷幔',chars:[{c:'帷',t:false},{c:'幔',t:true}]},
+  '紮':{word:'紮實',chars:[{c:'紮',t:true},{c:'實',t:false}]},
+  '率':{word:'效率',chars:[{c:'效',t:false},{c:'率',t:true}]},
+  '恍':{word:'恍惚',chars:[{c:'恍',t:true},{c:'惚',t:false}]},
+  // 五年級下第十二課
+  '佳':{word:'佳節',chars:[{c:'佳',t:true},{c:'節',t:false}]},
+  '豁':{word:'豁達',chars:[{c:'豁',t:true},{c:'達',t:false}]},
+  // ── 六年級上第一課 ──
+  '翼':{word:'翅翼',chars:[{c:'翅',t:false},{c:'翼',t:true}]},
+  '蛹':{word:'蛹化',chars:[{c:'蛹',t:true},{c:'化',t:false}]},
+  // ── 六年級上第三課 ──
+  '亦':{word:'亦然',chars:[{c:'亦',t:true},{c:'然',t:false}]},
+  '曰':{word:'子曰',chars:[{c:'子',t:false},{c:'曰',t:true}]},
+  '焉':{word:'心焉',chars:[{c:'心',t:false},{c:'焉',t:true}]},
+  '矣':{word:'足矣',chars:[{c:'足',t:false},{c:'矣',t:true}]},
+  '舊':{word:'舊事',chars:[{c:'舊',t:true},{c:'事',t:false}]},
+  // ── 六年級上第四課 ──
+  '划':{word:'划船',chars:[{c:'划',t:true},{c:'船',t:false}]},
+  '奈':{word:'無奈',chars:[{c:'無',t:false},{c:'奈',t:true}]},
+  '翹':{word:'翹起',chars:[{c:'翹',t:true},{c:'起',t:false}]},
+  '迫':{word:'迫切',chars:[{c:'迫',t:true},{c:'切',t:false}]},
+  '鰭':{word:'魚鰭',chars:[{c:'魚',t:false},{c:'鰭',t:true}]},
+  '鵰':{word:'老鵰',chars:[{c:'老',t:false},{c:'鵰',t:true}]},
+  // ── 六年級上第五課 ──
+  '仁':{word:'仁愛',chars:[{c:'仁',t:true},{c:'愛',t:false}]},
+  '栽':{word:'栽種',chars:[{c:'栽',t:true},{c:'種',t:false}]},
+  '酥':{word:'酥脆',chars:[{c:'酥',t:true},{c:'脆',t:false}]},
+  // ── 六年級上第六課 ──
+  '哄':{word:'哄堂',chars:[{c:'哄',t:true},{c:'堂',t:false}]},
+  '醜':{word:'醜陋',chars:[{c:'醜',t:true},{c:'陋',t:false}]},
+  // ── 六年級上第七課 ──
+  '眨':{word:'眨眼',chars:[{c:'眨',t:true},{c:'眼',t:false}]},
+  '鄒':{word:'鄒族',chars:[{c:'鄒',t:true},{c:'族',t:false}]},
+  '錦':{word:'錦繡',chars:[{c:'錦',t:true},{c:'繡',t:false}]},
+  // ── 六年級上第八課 ──
+  '副':{word:'副業',chars:[{c:'副',t:true},{c:'業',t:false}]},
+  '咧':{word:'嘴咧',chars:[{c:'嘴',t:false},{c:'咧',t:true}]},
+  '塗':{word:'塗抹',chars:[{c:'塗',t:true},{c:'抹',t:false}]},
+  '撇':{word:'撇開',chars:[{c:'撇',t:true},{c:'開',t:false}]},
+  '矩':{word:'規矩',chars:[{c:'規',t:false},{c:'矩',t:true}]},
+  '筋':{word:'筋骨',chars:[{c:'筋',t:true},{c:'骨',t:false}]},
+  '脹':{word:'膨脹',chars:[{c:'膨',t:false},{c:'脹',t:true}]},
+  // ── 六年級上第九課 ──
+  '井':{word:'水井',chars:[{c:'水',t:false},{c:'井',t:true}]},
+  '倍':{word:'倍增',chars:[{c:'倍',t:true},{c:'增',t:false}]},
+  '吊':{word:'吊橋',chars:[{c:'吊',t:true},{c:'橋',t:false}]},
+  '獅':{word:'獅子',chars:[{c:'獅',t:true},{c:'子',t:false}]},
+  '甘':{word:'甘甜',chars:[{c:'甘',t:true},{c:'甜',t:false}]},
+  // ── 六年級上第十課 ──
+  '斜':{word:'斜坡',chars:[{c:'斜',t:true},{c:'坡',t:false}]},
+  '桑':{word:'桑葚',chars:[{c:'桑',t:true},{c:'葚',t:false}]},
+  '莊':{word:'莊嚴',chars:[{c:'莊',t:true},{c:'嚴',t:false}]},
+  '訂':{word:'訂定',chars:[{c:'訂',t:true},{c:'定',t:false}]},
+  '軒':{word:'軒昂',chars:[{c:'軒',t:true},{c:'昂',t:false}]},
+  '郭':{word:'城郭',chars:[{c:'城',t:false},{c:'郭',t:true}]},
+  '黍':{word:'黍米',chars:[{c:'黍',t:true},{c:'米',t:false}]},
+  // ── 六年級上第十一課 ──
+  '叨':{word:'叨念',chars:[{c:'叨',t:true},{c:'念',t:false}]},
+  '濤':{word:'波濤',chars:[{c:'波',t:false},{c:'濤',t:true}]},
+  '蟹':{word:'螃蟹',chars:[{c:'螃',t:false},{c:'蟹',t:true}]},
+  // ── 六年級上第十二課 ──
+  '嫁':{word:'嫁接',chars:[{c:'嫁',t:true},{c:'接',t:false}]},
+  '憑':{word:'憑藉',chars:[{c:'憑',t:true},{c:'藉',t:false}]},
+  '粗':{word:'粗糙',chars:[{c:'粗',t:true},{c:'糙',t:false}]},
+  '莖':{word:'莖部',chars:[{c:'莖',t:true},{c:'部',t:false}]},
+  '蒂':{word:'蒂頭',chars:[{c:'蒂',t:true},{c:'頭',t:false}]},
+};
+
+function getZ(ch){ return dictCache[ch]?.z||'?'; }
+function getR(ch){ return dictCache[ch]?.r||'?'; }
+function parseLines(id){ return document.getElementById(id).value.split('\n').map(s=>s.trim()).filter(Boolean); }
+
+// ── Excel 匯入 ──
+function onXlsxDrop(e){
+  e.preventDefault();
+  document.getElementById('xlsxZone').classList.remove('drag-over');
+  const file=e.dataTransfer.files[0];
+  if(file) processXlsx(file);
+}
+function onXlsxSelected(e){
+  const file=e.target.files[0];
+  if(file) processXlsx(file);
+  e.target.value='';
+}
+
+async function processXlsx(file){
+  if(!file.name.toLowerCase().endsWith('.xlsx')){
+    showXlsxStatus('請上傳 .xlsx 格式的檔案','err'); return;
+  }
+  showXlsxStatus('讀取中…','info');
+
+  // 等待 SheetJS 載入（最多 5 秒）
+  for(let i=0;i<50;i++){
+    if(typeof XLSX!=='undefined') break;
+    if(window._xlsxFailed){
+      showXlsxStatus('❌ 無法載入 Excel 解析庫，請確認網路連線後重新整理頁面','err'); return;
+    }
+    await new Promise(r=>setTimeout(r,100));
+  }
+  if(typeof XLSX==='undefined'){
+    showXlsxStatus('❌ Excel 解析庫載入逾時，請重新整理頁面後再試','err'); return;
+  }
+
+  try{
+    const buf=await file.arrayBuffer();
+    const wb=XLSX.read(new Uint8Array(buf),{type:'array'});
+    const ws=wb.Sheets[wb.SheetNames[0]];
+    const rows=XLSX.utils.sheet_to_json(ws,{header:1,defval:''});
+
+    if(!rows||rows.length<3){
+      showXlsxStatus('❌ Excel 格式不符，請上傳從教育百科下載的「匯出所有詞條 Excel」','err'); return;
+    }
+
+    const lessonName=rows[0]&&rows[0][0]?String(rows[0][0]).trim():'';
+    const chars=[],words=[],idioms=[];
+    for(let i=2;i<rows.length;i++){
+      const term=String(rows[i][0]||'').trim();
+      if(!term) continue;
+      const len=[...term].length;
+      if(len===1) chars.push(term);
+      else if(len===4) idioms.push(term);
+      else words.push(term);
+    }
+
+    if(!chars.length&&!words.length){
+      showXlsxStatus('❌ 未讀取到任何生字語詞，請確認 Excel 格式正確','err'); return;
+    }
+
+    if(lessonName) document.getElementById('lessonDisplay').textContent=lessonName;
+    document.getElementById('chars').value=chars.join('\n');
+    document.getElementById('words').value=words.join('\n');
+    document.getElementById('idioms').value=idioms.join('\n');
+    onIdiomsChange();
+
+    const fbChars=Object.values(FALLBACK).flatMap(f=>f.chars.map(x=>x.c));
+    const allChars=[...new Set([...chars,...words.flatMap(w=>[...w]),...idioms.flatMap(w=>[...w]),...fbChars])];
+    showXlsxStatus('✓ 匯入成功：'+chars.length+' 個生字、'+words.length+' 個語詞'+(idioms.length?'、'+idioms.length+' 個成語':'')+'。正在查詢注音與部首…','info');
+    await lookupAllChars(allChars,(done,total)=>{
+      showXlsxStatus('查詢注音部首… '+done+'/'+total+' 個字','info');
+    });
+    showXlsxStatus('✓ 完成！'+chars.length+' 個生字、'+words.length+' 個語詞'+(idioms.length?'、'+idioms.length+' 個成語':'')+'，請按「產生複習卷」','ok');
+  }catch(err){
+    showXlsxStatus('❌ 解析失敗：'+err.message,'err');
+    console.error('xlsx error:',err);
+  }
+}
+
+function showXlsxStatus(msg,type){
+  const el=document.getElementById('xlsxStatus');
+  el.className='status '+type; el.textContent=msg;
+}
+
+// ── 查單字（注音部首已內建）──
+async function lookupChar(ch){
+  if(!dictCache[ch]) dictCache[ch]={z:'?',r:'?'};
+}
+
+async function lookupAllChars(allChars,onProgress){
+  const total=allChars.length; let done=0;
+  for(let i=0;i<total;i+=4){
+    await Promise.all(allChars.slice(i,i+4).map(ch=>lookupChar(ch)));
+    done+=Math.min(4,total-i);
+    if(onProgress) onProgress(done,total);
+  }
+}
+
+// ── 出題邏輯 ──
+function buildWritingQuestions(chars,words){
+  const charSet=new Set(chars),covered=new Set(),questions=[],usedWords=new Set();
+  for(const w of words){
+    const wArr=[...w],hits=wArr.filter(c=>charSet.has(c));
+    if(!hits.length||usedWords.has(w)) continue;
+    questions.push({word:w,chars:wArr.map(c=>({c,z:getZ(c),t:true}))});
+    hits.forEach(c=>covered.add(c)); usedWords.add(w);
+  }
+  for(const c of chars){
+    if(covered.has(c)) continue;
+    if(FALLBACK[c]){
+      const fc=FALLBACK[c];
+      questions.push({word:fc.word,chars:fc.chars.map(x=>({c:x.c,z:getZ(x.c),t:x.t}))});
+    }else{
+      questions.push({word:c,chars:[{c,z:getZ(c),t:true}]});
+    }
+    covered.add(c);
+  }
+  return questions;
+}
+
+function renderCharUnit({c,z,t},showAns){
+  const dz=(z&&z!=='?')?z:'？';
+  if(t){
+    return '<div class="write-char-unit"><div class="write-zy">'+dz+'</div><div class="write-box'+(showAns?' ans':'')+'">'+( showAns?c:'' )+'</div></div>';
+  }else{
+    return '<div class="write-char-unit"><div class="write-zy">'+dz+'</div><div class="write-box">'+c+'</div></div>';
+  }
+}
+
+// ── 成語例句 ──
+let idiomSentences={};
+
+function onIdiomsChange(){
+  const idioms=parseLines('idioms').filter(s=>[...s].length===4);
+  const section=document.getElementById('idiomSentSection');
+  if(!idioms.length){ section.style.display='none'; return; }
+  section.style.display='block';
+  renderIdiomSentInputs(idioms);
+}
+
+function renderIdiomSentInputs(idioms){
+  const list=document.getElementById('idiomSentList');
+  list.innerHTML=idioms.map(idiom=>{
+    const existing=idiomSentences[idiom]||'';
+    return '<div class="idiom-sent-item">'
+      +'<div class="idiom-sent-label"><strong>'+idiom+'</strong> 的例句：</div>'
+      +'<textarea class="idiom-sent-input" rows="2" data-idiom="'+idiom+'"'
+      +' placeholder="請輸入含有此成語的例句（成語四字會全部挖空）"'
+      +' oninput="idiomSentences[this.dataset.idiom]=this.value">'+existing+'</textarea>'
+      +'</div>';
+  }).join('');
+}
+
+function generateIdiomSentences(){}
+
+// ── 產生卷 ──
+let currentTab='q';
+function switchTab(t){
+  currentTab=t;
+  document.querySelectorAll('.sheet-tab').forEach(b=>b.classList.toggle('active',b.textContent.includes(t==='q'?'題目':'答案')));
+  document.getElementById('qSheet').style.display=t==='q'?'block':'none';
+  document.getElementById('aSheet').style.display=t==='a'?'block':'none';
+}
+
+function toNum(n){ return['一','二','三','四','五','六'][n-1]||n; }
+
+function generate(){
+  const lesson=document.getElementById('lessonDisplay').textContent.trim();
+  const chars=parseLines('chars');
+  const words=parseLines('words');
+  const idioms=parseLines('idioms').filter(s=>[...s].length===4);
+  if(!chars.length&&!words.length&&!idioms.length){ alert('請先上傳 Excel 或手動輸入資料'); return; }
+
+  document.getElementById('emptyState').style.display='none';
+  document.getElementById('sheetContainer').style.display='block';
+
+  const date=new Date().toLocaleDateString('zh-TW');
+  const infoBlock=
+    '<div class="score-bar"><span>得分：＿＿＿</span><span>日期：'+date+'</span></div>'
+    +'<div class="ws-header"><div class="ws-title">國語複習卷</div><div class="ws-meta">'+(lesson||'─')+'</div></div>'
+    +'<div class="ws-info-row">'
+    +'<span>班級<span class="blank-line" style="min-width:70px"></span></span>'
+    +'<span>姓名<span class="blank-line" style="min-width:90px"></span></span>'
+    +'<span>座號<span class="blank-line" style="min-width:45px"></span></span>'
+    +'</div>';
+
+  let qH=infoBlock;
+  let aH='<div class="ws-header"><div class="ws-title">國語複習卷【答案卷】</div><div class="ws-meta">'+(lesson||'─')+'</div></div>';
+  let sn=1;
+
+  // 一、看注音寫國字
+  const wqs=buildWritingQuestions(chars,words);
+  if(wqs.length){
+    const sl=toNum(sn++);
+    const mkGrid=function(showAns){
+      return '<div class="write-grid">'+wqs.map(function(entry,i){
+        const inner=entry.chars.map(function(ch){ return renderCharUnit(ch,showAns); }).join('');
+        return '<div class="write-entry"><div class="write-entry-num">'+(i+1)+'.</div><div class="write-chars">'+inner+'</div></div>';
+      }).join('')+'</div>';
+    };
+    qH+='<div class="q-block"><div class="q-title">'+sl+'、看注音寫國字：根據注音，將國字寫入方格中</div>'+mkGrid(false)+'</div>';
+    aH+='<div class="q-block"><div class="q-title">'+sl+'、看注音寫國字【答案】</div>'+mkGrid(true)+'</div>';
+  }
+
+  // 二、部首
+  if(chars.length){
+    const sl=toNum(sn++);
+    qH+='<div class="q-block"><div class="q-title">'+sl+'、寫出部首</div><div class="radical-grid">';
+    aH+='<div class="q-block"><div class="q-title">'+sl+'、部首【答案】</div><div class="radical-grid">';
+    chars.forEach(function(c,i){
+      const rad=getR(c)!=='?'?getR(c):'？';
+      qH+='<div class="radical-item"><span class="q-num">'+(i+1)+'.</span><div class="radical-char">'+c+'</div><span class="radical-label">部首：</span><div class="radical-blank"></div></div>';
+      aH+='<div class="radical-item"><span class="q-num">'+(i+1)+'.</span><div class="radical-char">'+c+'</div><span class="radical-label">部首：</span><div style="flex:1;padding-left:8px"><span class="ans-box">'+rad+'</span></div></div>';
+    });
+    qH+='</div></div>'; aH+='</div></div>';
+  }
+
+  // 三、成語填空（例句挖空）
+  if(idioms.length){
+    const validIdioms=idioms.filter(function(id){ return idiomSentences[id]; });
+    if(validIdioms.length){
+      const sl=toNum(sn++);
+      qH+='<div class="q-block"><div class="q-title">'+sl+'、成語填空：閱讀例句，將成語填入方格中</div><div class="idiom-q-list">';
+      aH+='<div class="q-block"><div class="q-title">'+sl+'、成語填空【答案】</div><div class="idiom-q-list">';
+      validIdioms.forEach(function(idiom,i){
+        const sent=idiomSentences[idiom];
+        const idiomChars=[...idiom];
+        // 用字元逐一比對取代，不用 regex
+        let qSent='',aSent='';
+        let j=0;
+        while(j<sent.length){
+          // 嘗試在目前位置匹配成語
+          if(sent.slice(j,j+idiomChars.length)===idiom){
+            idiomChars.forEach(function(c){
+              qSent+='<span class="idiom-char-box"></span>';
+              aSent+='<span class="idiom-char-box ans">'+c+'</span>';
+            });
+            j+=idiomChars.length;
+          }else{
+            qSent+=sent[j];
+            aSent+=sent[j];
+            j++;
+          }
+        }
+        qH+='<div class="idiom-q-item"><span class="idiom-q-num">'+(i+1)+'.</span>'+qSent+'</div>';
+        aH+='<div class="idiom-q-item"><span class="idiom-q-num">'+(i+1)+'.</span>'+aSent+'</div>';
+      });
+      qH+='</div></div>'; aH+='</div></div>';
+    }
+  }
+
+  document.getElementById('qSheet').innerHTML=qH;
+  document.getElementById('aSheet').innerHTML=aH;
+  switchTab('q');
+}
+
+// ── 儲存進度 ──
+function saveProgress(){
+  const data={
+    lesson:   document.getElementById('lessonDisplay').textContent,
+    chars:    document.getElementById('chars').value,
+    words:    document.getElementById('words').value,
+    idioms:   document.getElementById('idioms').value,
+    idiomSentences: idiomSentences,
+    dictCache: dictCache,
+    savedAt:  new Date().toISOString()
+  };
+  const blob=new Blob([JSON.stringify(data,null,2)],{type:'application/json'});
+  const a=document.createElement('a');
+  a.href=URL.createObjectURL(blob);
+  const rawLesson=document.getElementById('lessonDisplay').textContent.trim();
+  const lesson=rawLesson.replace(':','').replace('/','').replace('\\','').replace('?','').replace('*','').replace('"','').replace('<','').replace('>','').replace('|','')||'複習卷進度';
+  a.download=lesson+'.json';
+  a.click();
+}
+
+// ── 載入進度 ──
+function loadProgress(){ document.getElementById('loadFile').click(); }
+function handleLoadFile(e){
+  const file=e.target.files[0]; if(!file) return;
+  const reader=new FileReader();
+  reader.onload=function(ev){
+    try{
+      const data=JSON.parse(ev.target.result);
+      if(data.lesson)   document.getElementById('lessonDisplay').textContent=data.lesson;
+      if(data.chars)    document.getElementById('chars').value=data.chars;
+      if(data.words)    document.getElementById('words').value=data.words;
+      if(data.idioms){
+        document.getElementById('idioms').value=data.idioms;
+        onIdiomsChange();
+      }
+      if(data.idiomSentences) Object.assign(idiomSentences,data.idiomSentences);
+      if(data.dictCache) Object.assign(dictCache,data.dictCache);
+      if(data.idiomSentences){
+        const idioms=parseLines('idioms').filter(s=>[...s].length===4);
+        if(idioms.length) renderIdiomSentInputs(idioms);
+      }
+      showXlsxStatus('✓ 已載入「'+(data.lesson||'未知課名')+'」的進度，可直接按「產生複習卷」','ok');
+    }catch(err){
+      showXlsxStatus('❌ 載入失敗：'+err.message,'err');
+    }
+  };
+  reader.readAsText(file);
+  e.target.value='';
+}
+</script>
+</body>
+</html>
